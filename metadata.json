@@ -1,0 +1,6 @@
+{
+  "name": "DREAMTRIP AI",
+  "description": "Your dream trip starts here. Discover unforgettable destinations and create personalized AI travel itineraries in seconds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
