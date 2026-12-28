@@ -1,20 +1,72 @@
 import type { Itinerary, ItineraryDay, TripRequest } from "@/src/types/travel";
 import { findDestinationByName } from "@/src/data/destinations";
 
+interface ApiErrorPayload {
+  error?: string;
+  code?: string;
+  requestId?: string;
+}
+
+async function parseApiResponse<T>(response: Response, endpoint: string): Promise<T> {
+  const contentType = response.headers.get("content-type") || "";
+  const rawText = await response.text();
+  const isJson = contentType.includes("application/json");
+
+  let parsed: unknown = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!response.ok) {
+    const errPayload = (parsed && typeof parsed === "object" ? parsed : {}) as ApiErrorPayload;
+    if (errPayload.error) {
+      const refSuffix =
+        response.status >= 500 && errPayload.requestId
+          ? ` (Ref: ${errPayload.requestId})`
+          : "";
+      throw new Error(`${errPayload.error}${refSuffix}`);
+    }
+    if (response.status === 404) {
+      throw new Error(
+        `The itinerary API endpoint (${endpoint}) was not found (HTTP 404). Confirm that serverless functions are deployed.`
+      );
+    }
+    if (response.status === 504) {
+      throw new Error(
+        "The itinerary request timed out on the server (HTTP 504). Please try a shorter trip duration or retry."
+      );
+    }
+    throw new Error(
+      `Request to ${endpoint} failed with HTTP ${response.status}. Please check server logs for details.`
+    );
+  }
+
+  if (!isJson && parsed === null) {
+    throw new Error(
+      `The API endpoint (${endpoint}) returned an unexpected non-JSON response. Check deployment routing configuration.`
+    );
+  }
+
+  if (parsed === null || typeof parsed !== "object") {
+    throw new Error(`The API endpoint (${endpoint}) returned an empty or malformed response.`);
+  }
+
+  return parsed as T;
+}
+
 export async function generateTripItinerary(request: TripRequest): Promise<Itinerary> {
-  const response = await fetch("/api/plan-trip", {
+  const endpoint = "/api/plan-trip";
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(
-      data?.error || "We could not generate your trip itinerary right now. Please try again."
-    );
-  }
-
+  const data = await parseApiResponse<Itinerary>(response, endpoint);
   const matched = findDestinationByName(data.destination || request.destination);
 
   return {
@@ -29,7 +81,8 @@ export async function refineItineraryDay(params: {
   day: ItineraryDay;
   instruction: string;
 }): Promise<ItineraryDay> {
-  const response = await fetch("/api/refine-day", {
+  const endpoint = "/api/refine-day";
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -44,12 +97,6 @@ export async function refineItineraryDay(params: {
     }),
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(
-      data?.error || "Could not update this day right now. Please try again."
-    );
-  }
-
-  return data.day as ItineraryDay;
+  const data = await parseApiResponse<{ day: ItineraryDay }>(response, endpoint);
+  return data.day;
 }
