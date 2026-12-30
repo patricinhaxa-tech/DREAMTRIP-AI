@@ -31,6 +31,7 @@ import { Footer } from "@/src/components/Footer";
 import { TripPlannerForm } from "@/src/components/TripPlannerForm";
 import { DestinationCard } from "@/src/components/DestinationCard";
 import { GuideCard } from "@/src/components/GuideCard";
+import { AdsterraWidget } from "@/src/components/AdsterraWidget";
 
 interface HomePageProps {
   user: AuthUser | null;
@@ -509,6 +510,9 @@ export function HomePage({ user, savedCount, onOpenAuth, onSignOut }: HomePagePr
             </div>
           </div>
         </section>
+
+        {/* Discreet Adsterra Placement Between Content Sections */}
+        <AdsterraWidget />
 
         {/* 4. TRAVEL JOURNAL */}
         <section className="bg-[#FAF7F2] py-20 lg:py-24 border-t border-[#DDD4C6]/70">
